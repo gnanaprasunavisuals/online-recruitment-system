@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+  <script>
+    function toggleFeedback(button) {
+      const feedbackList = button.closest('.feedback-section').querySelector('.feedback-list');
+      if (feedbackList.style.display === 'none' || feedbackList.style.display === '') {
+        feedbackList.style.display = 'block';
+        button.textContent = 'Hide Feedback';
+      } else {
+        feedbackList.style.display = 'none';
+        button.textContent = 'Show Feedback';
+      }
+    }
+  </script>
+</head>
+<body>
+  <%- include('partials/navbar') %>
+  <div class="dashboard">
+    <div class="dashboard-header">
+      <h1 class="welcome">Welcome, Candidate!</h1>
+    </div>
+
+    <!-- Search Box -->
+     
+    <form class="search-form" action="/dashboard" method="GET">
+      <input class="search-input"
+        type="text" 
+        name="q" 
+        placeholder="Search jobs..." 
+        value="<%= searchQuery %>" <!-- Use searchQuery here -->
+      <button class="search-button" type="submit">Search</button>
+    </form>
+ 
+
+    <!-- Available Jobs -->
+    <h2 class="mt-20">Available Jobs</h2>
+    <div class="job-list">
+      <% jobs.forEach(job => { %> <!-- Start loop here -->
+        <div class="job">
+          <h3><%= job.title %></h3>
+          <p><%= job.description %></p>
+          
+          <!-- Check if applied -->
+          <% if (!job.has_applied) { %>
+            <form action="/apply/<%= job.id %>" method="POST"> <!-- Use POST -->
+              <button type="submit" class="apply-button">Apply Now</button>
+            </form>
+          <% } else { %>
+            <span class="status applied">Already Applied</span>
+          <% } %>
+        </div>
+      <% }); %> <!-- End loop here -->
+    </div>
+
+    <!-- Your Applications -->
+    <div id="applications" class="applications-section">
+      <h2 class="mt-20">Your Applications</h2>
+      <div class="applications">
+        <% applications.forEach(application => { %>
+          <div class="application">
+            <p>Job ID: <%= application.job_id %></p>
+            <p>Status: <span class="status <%= application.status %>"><%= application.status %></span></p>
+            
+            <% if (application.status === 'shortlisted') { %>
+              <!-- Show Interview Details -->
+              <% const interview = interviews.find(interview => interview.application_id === application.id); %>
+              <% if (interview) { %>
+                <div class="interview-details">
+                  <h4>Interview Scheduled</h4>
+                  <p>Date: <%= interview.interview_date %></p>
+                  <p>Time: <%= interview.interview_time %></p>
+                  <p>Location: <%= interview.location %></p>
+                  <% if (interview.notes) { %>
+                    <p>Notes: <%= interview.notes %></p>
+                  <% } %>
+                </div>
+              <% } %>
+            <% } %>
+
+            <% if (application.status === 'completed') { %>
+              <div class="feedback-form">
+                <h4>Submit Feedback</h4>
+                <form action="/submit-feedback" method="POST">
+                  <input type="hidden" name="application_id" value="<%= application.id %>">
+                  
+                  <div class="rating">
+                    <span>Rating:</span>
+                    <% for (let i = 0; i<=5; i++) { %>
+                      <input type="radio" id="rating-<%= i %>" name="rating" value="<%= i %>" required>
+                      <label for="rating-<%= i %>">★</label>
+                    <% } %>
+                  </div>
+
+                  <textarea name="comments" placeholder="Your feedback..." required></textarea>
+                  <button type="submit">Submit Feedback</button>
+                </form>
+              </div>
+            <% } %>
+
+            <!-- Recruiter Feedback List -->
+            <div class="feedback-section">
+              <h4>Recruiter Feedback 
+                <button class="toggle-feedback" onclick="toggleFeedback(this)">
+                  <%= feedbackMap[application.id] && feedbackMap[application.id].length > 0 ? 'Hide' : 'Show' %> Feedback
+                </button>
+              </h4>
+              
+              <div class="feedback-list" style="display: none;">
+                <% if (feedbackMap[application.id] && feedbackMap[application.id].length > 0) { %>
+                  <% feedbackMap[application.id].forEach(feedback => { %>
+                    <div class="feedback-item">
+                      <div class="rating">
+                        <% for (let i = 0; i < feedback.rating; i++) { %>★<% } %>
+                      </div>
+                      <p><%= feedback.comments %></p>
+                      <small><%= new Date(feedback.created_at).toLocaleDateString() %></small>
+                    </div>
+                  <% }); %>
+                <% } else { %>
+                  <p>No feedback received yet</p>
+                <% } %>
+              </div>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+<script>
+  // Auto-scroll to applications if URL has hash
+  window.addEventListener('DOMContentLoaded', () => {
+    if (window.location.hash === '#applications') {
+      const section = document.getElementById('applications');
+      section.scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+</script>
